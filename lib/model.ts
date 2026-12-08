@@ -17,13 +17,18 @@
 //
 // The multiple is the model's one real idea, and it is computed from the snapshot
 // itself, never hardcoded: for the protocol's category, take the median
-// market-cap-to-TVL ratio of the live-token protocols in that category, then shrink
-// it toward the overall median with SHRINK_K pseudo-observations, and clamp it to
-// [0.05, 1.5]. A lending protocol is priced the way lending protocols trade; a
-// bridge is priced the way bridges trade. A category with one live peer cannot
-// drag the multiple to an absurd ratio, and a category with no live peer at all
-// falls back to the overall median. No protocol name is ever special-cased: the
-// same function scores every row.
+// market-cap-to-TVL ratio of the live-token protocols in that category that are
+// themselves at least the watchlist floor in size, then shrink it toward the
+// overall median with SHRINK_K pseudo-observations, and clamp it to [0.05, 1.5].
+// A lending protocol is priced the way lending protocols trade; a bridge is
+// priced the way bridges trade. The floor matters because a small peer is no
+// evidence about a giant protocol: one $12M protocol trading at 2.97x its TVL
+// says nothing about how a $2.7B protocol's token would trade, so below the
+// floor a peer is not evidence at all. And one peer, however big, is an
+// anecdote rather than a market, so a category needs at least two qualifying
+// peers before its own median is trusted; with fewer it falls back to the
+// overall median. No protocol name is ever special-cased: the same function
+// scores every row.
 
 /** The snapshot's protocol entry: exactly the ten fields the sealed input carries. */
 export interface SnapshotProtocol {
@@ -76,7 +81,7 @@ export const MODEL: ModelConstants = {
 };
 
 /** The model's version label: the dashboard names it. */
-export const MODEL_VERSION = 'radar-2';
+export const MODEL_VERSION = 'radar-3';
 
 /** How many live-token protocols the Live token view carries, by market cap. */
 export const LIVE_ROWS = 24;
@@ -223,25 +228,34 @@ export function liveProtocols(snapshot: Snapshot): SnapshotProtocol[] {
 }
 
 /**
- * The calibration: one multiple per category, from the live-token protocols in it.
- * The median of their market-cap-to-TVL ratios, shrunk toward the overall median
- * with `model.shrink_k` pseudo-observations, clamped to the model's band. A
- * category with no live peer falls back to the overall median.
+ * The calibration: one multiple per category, from the live-token protocols in it
+ * that are themselves at least the snapshot's watchlist floor in size. The median
+ * of their market-cap-to-TVL ratios, shrunk toward the overall median with
+ * `model.shrink_k` pseudo-observations, clamped to the model's band. A peer
+ * below the floor is not evidence: the smallest protocols trade at ratios the
+ * biggest ones never reach, so letting one $12M peer set the price for a $2.7B
+ * protocol would let an outlier write the board's top. A category with fewer
+ * than two live peers at or above the floor falls back to the overall median,
+ * which is itself the median over every live-token protocol.
  */
 export function buildCalibration(snapshot: Snapshot, model: ModelConstants = MODEL): { rows: CalibrationRow[]; globalMedian: number } {
   const live = liveProtocols(snapshot);
   const allRatios = live.map((p) => p.mcap_usd! / p.tvl_usd).sort((a, b) => a - b);
   const globalMedian = median(allRatios);
-  const byCategory = new Map<string, number[]>();
+  const byCategory = new Map<string, SnapshotProtocol[]>();
   for (const p of live) {
     const key = p.category ?? 'Uncategorised';
     const list = byCategory.get(key) ?? [];
-    list.push(p.mcap_usd! / p.tvl_usd);
+    list.push(p);
     byCategory.set(key, list);
   }
   const rows: CalibrationRow[] = [];
-  for (const [category, ratios] of byCategory) {
-    ratios.sort((a, b) => a - b);
+  for (const [category, peers] of byCategory) {
+    const qualifying = peers.filter((p) => p.tvl_usd >= snapshot.floor_usd);
+    // One peer is an anecdote, not a market: a category needs at least two
+    // qualifying peers before its own median is trusted at all.
+    if (qualifying.length < 2) continue;
+    const ratios = qualifying.map((p) => p.mcap_usd! / p.tvl_usd).sort((a, b) => a - b);
     const med = median(ratios);
     const multiple = Math.min(model.multiple_max, Math.max(model.multiple_min, (ratios.length * med + model.shrink_k * globalMedian) / (ratios.length + model.shrink_k)));
     rows.push({ category, live_n: ratios.length, median: round4(med), multiple: round4(multiple) });
