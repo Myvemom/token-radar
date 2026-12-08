@@ -1,4 +1,4 @@
-# Token Radar — radar-2
+# Token Radar — radar-3
 
 A token launch radar for make.fun's "Build the best token launch radar" bounty
 (slug `token-radar-01`). Free entry; $1,325 in prizes.
@@ -11,17 +11,22 @@ today. The board covers the whole 40-protocol watchlist plus every rankable
 pre-token protocol below the $50M floor — 226 rows. Live-token protocols are
 shown apart, with the market's own values, never mixed into the ranked board.
 
-## The model (radar-2)
+## The model (radar-3)
 
 ```
 implied = TVL × category multiple × growth × maturity
 ```
 
 - **Category multiple**: the median market-cap/TVL of live-token protocols in
-  the *same category*, shrunk toward the overall median (0.186) with 5
-  pseudo-observations, clamped to ×0.05–×1.50. Computed from the snapshot at
-  run time — no hardcoded names, no hardcoded multiples. A lending protocol is
-  priced the way lending protocols trade; a bridge the way bridges trade.
+  the *same category* that are themselves at least the $50M watchlist floor in
+  size, shrunk toward the overall median (0.186) with 5 pseudo-observations,
+  clamped to ×0.05–×1.50. Computed from the snapshot at run time — no hardcoded
+  names, no hardcoded multiples. A lending protocol is priced the way lending
+  protocols trade; a bridge the way bridges trade. A peer below the floor is
+  not evidence: one $12M protocol trading at 2.97× its TVL says nothing about
+  how a $2.7B protocol's token would trade, and one peer, however big, is an
+  anecdote rather than a market — so a category with fewer than two peers at
+  or above the floor falls back to the overall median.
 - **Growth**: the 7-day TVL change, clamped to −60%…+120%, at half weight.
 - **Maturity**: ×0.70 for a brand-new protocol rising to ×1.20 after four
   years tracked with no token (unknown age counts as one year).
@@ -50,7 +55,7 @@ byte-identical.
 ## Files
 
 - `main.ts` — entrypoint: snapshot in, board + dashboard + dossier out.
-- `lib/model.ts` — the radar-2 model, the board builder, the farm plans.
+- `lib/model.ts` — the radar-3 model, the board builder, the farm plans.
 - `vendor/makefun-board.ts` — make.fun's dossier library, unchanged.
 - `dashboard/` — `index.html`, `app.css`, `app.js` (the page).
 - `screenshots/` — the board, a detail view, a filtered view.
