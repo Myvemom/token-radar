@@ -1,4 +1,4 @@
-// Token Radar's console dashboard (radar-2). It reads window.RADAR (written beside
+// Token Radar's console dashboard (radar-3). It reads window.RADAR (written beside
 // dashboard/ by main.ts) and renders the ranked board, a filterable table, a
 // per-protocol detail view with the model's own arithmetic and the protocol's farm
 // plan, the live-token view, and the calibration table the multiples come from.
@@ -231,7 +231,7 @@
     grid.appendChild(cell('TVL', fmtUsd(row.tvl_usd), 'locked in the protocol'));
     grid.appendChild(cell('7-day growth', fmtPct(row.change_7d), row.change_7d === null ? 'not reported' : 'TVL change, 7 days'));
     grid.appendChild(cell('Age', fmtAge(row.age_days), row.age_days === null ? 'listed date unknown' : 'days tracked, no token'));
-    grid.appendChild(cell('Category multiple', fmtMult(row.multiple), cal ? cal.live_n + ' live peers in ' + (row.category || 'Uncategorised') : 'no live peers: overall median'));
+    grid.appendChild(cell('Category multiple', fmtMult(row.multiple), cal ? cal.live_n + ' qualifying live peers in ' + (row.category || 'Uncategorised') : 'fewer than two qualifying peers: overall median'));
     grid.appendChild(cell('Chains', String((row.chains || []).length), (row.chains || []).join(', ') || 'none listed'));
     box.appendChild(grid);
     var math = el('div', { class: 'math' });
@@ -262,7 +262,7 @@
       peersBox.appendChild(pt);
       box.appendChild(peersBox);
     } else {
-      box.appendChild(el('p', { class: 'notes' }, el('span', { text: 'No live-token peer in this category: the multiple falls back to the overall median ' + fmtMult(DATA.global_median) + '.' })));
+      box.appendChild(el('p', { class: 'notes' }, el('span', { text: 'Fewer than two live-token peers in this category at or above the $50M floor: the multiple falls back to the overall median ' + fmtMult(DATA.global_median) + '.' })));
     }
     return box;
   }
@@ -329,7 +329,7 @@
     var shell = el('div', { class: 'shell' });
     var top = el('div', { class: 'top' },
       el('div', {},
-        el('div', { class: 'eyebrow', text: 'Token Radar · radar-2 · snapshot ' + DATA.as_of }),
+        el('div', { class: 'eyebrow', text: 'Token Radar · radar-3 · snapshot ' + DATA.as_of }),
         el('h1', { text: 'Token Radar' }),
         el('p', { class: 'lede' }, 'Every protocol in the snapshot that ', el('b', { text: 'records no token' }), ', ranked by what its token would be worth if the protocol launched one today. The value is the model\u2019s claim, never a prediction that a token is coming.')),
       el('div', { class: 'stats' },
@@ -339,8 +339,8 @@
         el('div', { class: 'stat' }, el('div', { class: 'v num', text: String(DATA.live_size) }), el('div', { class: 'k', text: 'live tokens shown' }))));
     shell.appendChild(top);
     shell.appendChild(el('div', { class: 'modelbar' },
-      'Model radar-2: ', el('code', { text: 'implied = TVL × category multiple × growth × maturity' }),
-      ' — the multiple is the median market-cap/TVL of live-token protocols in the same category, shrunk toward the overall median ', el('b', { text: fmtMult(DATA.global_median) }), '. Growth is the 7-day TVL change; maturity is how long the protocol has run with no token.'));
+      'Model radar-3: ', el('code', { text: 'implied = TVL × category multiple × growth × maturity' }),
+      ' — the multiple is the median market-cap/TVL of live-token protocols in the same category at or above the $50M floor, shrunk toward the overall median ', el('b', { text: fmtMult(DATA.global_median) }), '. Growth is the 7-day TVL change; maturity is how long the protocol has run with no token.'));
     var controls = el('div', { class: 'controls' });
     var tabs = el('div', { class: 'tabs' },
       el('button', { 'aria-pressed': String(state.tab === 'pre'), text: 'Pre-token board', onclick: function () { state.tab = 'pre'; writeHash(); render(); } }),
@@ -391,7 +391,7 @@
     if (state.tab === 'pre') {
       var calib = el('section', { class: 'calib' },
         el('h2', { text: 'How the multiple is set' }),
-        el('p', { class: 'notes' }, el('span', { text: 'Each category\u2019s multiple is the median market-cap/TVL of its live-token protocols, shrunk toward the overall median ' + fmtMult(DATA.global_median) + ' with 5 pseudo-observations, clamped to x0.05–x1.50. A category with no live peer uses the overall median.' })));
+        el('p', { class: 'notes' }, el('span', { text: 'Each category\u2019s multiple is the median market-cap/TVL of its live-token protocols at or above the $50M floor, shrunk toward the overall median ' + fmtMult(DATA.global_median) + ' with 5 pseudo-observations, clamped to x0.05–x1.50. A category with fewer than two live peers at or above the floor uses the overall median.' })));
       var ct = el('table', {}, el('caption', { text: 'Calibration — live-token peers per category' }));
       ct.appendChild(el('thead', {}, el('tr', {}, el('th', { text: 'Category' }), el('th', { text: 'Live peers' }), el('th', { text: 'Median mcap/TVL' }), el('th', { text: 'Multiple used' }))));
       var cb = el('tbody', {});
@@ -411,10 +411,10 @@
       el('h2', { text: 'Method, in full' }),
       el('p', {}, 'The board covers the whole watchlist (', el('b', { text: String(DATA.watchlist_size) }), ' protocols) plus every rankable pre-token protocol below the $50M floor (', el('b', { text: String(DATA.early_size) }), ' more), for ', el('b', { text: String(DATA.board_size) }), ' rows. ', el('b', { text: String(DATA.set_aside) }), ' pre-token protocols above the floor are not ranked: the watchlist rule reads them as versioned, wrapped, staked, bridged or exchange products of tokens that already trade.'),
       el('p', {}, 'A protocol is called pre-token only because its DefiLlama record carries no token — say it ', el('code', { text: 'records no token' }), ', never that it has none. A protocol on the list may still have a token its record does not carry.'),
-      el('p', {}, 'Implied value is ', el('code', { text: 'TVL × category multiple × growth × maturity' }), ', where growth is the 7-day TVL change clamped to −60%…+120% at half weight, and maturity runs from ×0.70 for a brand-new protocol to ×1.20 after four years with no token (unknown age counts as one year). The multiple comes from the live-token protocols in the same category, as the table above shows. The same function scores every row; no name is special-cased.'),
+      el('p', {}, 'Implied value is ', el('code', { text: 'TVL × category multiple × growth × maturity' }), ', where growth is the 7-day TVL change clamped to −60%…+120% at half weight, and maturity runs from ×0.70 for a brand-new protocol to ×1.20 after four years with no token (unknown age counts as one year). The multiple comes from the live-token protocols in the same category at or above the $50M floor, as the table above shows. The same function scores every row; no name is special-cased.'),
       el('p', {}, 'Each row\u2019s farm plan is derived from its own category, chains, TVL and age: the capital, the hold and every cost and time are in the steps. Nothing here is a prediction that a token will launch, or when. Data: DefiLlama public protocol data, snapshot ' + DATA.as_of + '.'));
     shell.appendChild(notes);
-    shell.appendChild(el('p', { class: 'foot', text: 'Token Radar radar-2 · board.json carries the same ' + DATA.board_size + ' rows, ranks 1–' + DATA.board_size + ', with the farm plan on every row · the dashboard renders with no network.' }));
+    shell.appendChild(el('p', { class: 'foot', text: 'Token Radar radar-3 · board.json carries the same ' + DATA.board_size + ' rows, ranks 1–' + DATA.board_size + ', with the farm plan on every row · the dashboard renders with no network.' }));
     app.appendChild(shell);
     app.setAttribute('aria-busy', 'false');
     window.__shotReady = true;
